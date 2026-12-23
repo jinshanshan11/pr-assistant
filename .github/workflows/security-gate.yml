@@ -1,0 +1,46 @@
+name: Security Gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# 最小化权限：仅需读取代码，无需任何 LLM 密钥，外部 Fork PR 也可安全执行并受门禁保护
+permissions:
+  contents: read
+
+concurrency:
+  group: security-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # 在分支保护规则（Branch Protection / Rulesets）中将此 Job 设为「必选状态检查（Required）」
+  security-gate:
+    name: security-gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with history for diff scanning
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Secret scanning with Gitleaks (PR diff range)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+      - name: Set up Python for Semgrep
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Incremental SAST with Semgrep (ERROR severity blocks merge)
+        run: |
+          pip install --no-cache-dir semgrep
+          semgrep scan \
+            --config p/security-audit \
+            --config p/owasp-top-ten \
+            --severity ERROR \
+            --baseline-commit "${{ github.event.pull_request.base.sha }}" \
+            --error \
+            --metrics=off

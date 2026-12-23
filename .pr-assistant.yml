@@ -1,0 +1,31 @@
+# PR 智能助手轻量仓库配置文件
+# 未配置项将自动使用内置安全默认值
+
+language: zh-CN # zh-CN | en-US
+
+features:
+  summary:
+    enabled: true
+    skip_draft: true
+  review:
+    enabled: true
+    skip_draft: true
+
+# 在内置忽略规则（锁文件、构建产物、二进制等）基础上追加
+ignore_paths:
+  - "docs/generated/**"
+  - "migrations/**"
+
+limits:
+  max_files: 60
+  max_chunk_chars: 12000
+  max_total_chars: 48000
+  max_single_file_chars: 10000
+
+# 仅配置非敏感参数；base_url 和 api_key 通过 CI 环境变量 / Secrets 注入
+llm:
+  model: "gpt-4o-mini"
+  temperature: 0.2
+  timeout_seconds: 45
+  max_retries: 2
+  max_output_tokens: 1800

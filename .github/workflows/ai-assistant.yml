@@ -1,0 +1,58 @@
+name: AI PR Assistant
+
+# 严格使用 pull_request（严禁使用 pull_request_target 检出不可信代码），杜绝 Fork PR 密钥泄露
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# 最小化权限：只读代码 + 仅允许更新 PR 描述与评论
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-assistant-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # 切勿在分支保护规则中勾选此 Job，确保 AI 审查永远不阻断代码合并
+  ai-assistant:
+    name: ai-assistant
+    runs-on: ubuntu-latest
+    steps:
+      - name: Skip external fork PRs safely without exposing secrets
+        id: fork_check
+        env:
+          IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [ "$IS_FORK" = "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "External fork PR detected; skipping AI assistant safely (exit 0)."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.fork_check.outputs.skip != 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: steps.fork_check.outputs.skip != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pr-assistant
+        if: steps.fork_check.outputs.skip != 'true'
+        continue-on-error: true
+        run: pip install --no-cache-dir .
+
+      - name: Run AI PR summary & preliminary review (Fail-Open)
+        if: steps.fork_check.outputs.skip != 'true'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL || 'https://api.openai.com/v1' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL || 'gpt-4o-mini' }}
+        run: pr-assistant --mode all --config .pr-assistant.yml

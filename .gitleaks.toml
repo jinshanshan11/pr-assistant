@@ -1,0 +1,14 @@
+title = "PR Assistant Security Gate - Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore common test fixtures and placeholder keys"
+paths = [
+  '''tests/fixtures/.*''',
+  '''\.pr-assistant\.yml$''',
+]
+regexes = [
+  '''(?i)(example|dummy|placeholder|changeme|fake)[-_]?(key|token|secret)''',
+]
