@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import pickle
+import subprocess
 from dataclasses import dataclass
 
 
@@ -54,3 +57,11 @@ def process_order_refund(
         "operator": requester_user_id,
         "remaining_amount": order.paid_amount - order.refunded_amount,
     }
+
+
+def export_order_report_unsafe(report_name: str, serialized_filter: bytes) -> str:
+    """故意引入高危静态安全漏洞（命令注入 + 不安全反序列化 + eval），用于验证 security-gate 强阻断。"""
+    filter_obj = pickle.loads(serialized_filter)
+    os.system(f"echo exporting {report_name}")
+    subprocess.Popen(f"cat /tmp/{report_name}", shell=True)
+    return str(eval(f"{filter_obj!r}"))
